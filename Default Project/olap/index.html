@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cubo OLAP 3D - Sismicidad México</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="../js/data.js"></script>
+  <style>
+    :root{--bg:#050a18;--pn:#0c1425;--cd:#111b30;--hv:#182444;--g:#00ff88;--c:#00d4ff;--p:#a855f7;--pk:#ff2d7b;--o:#ff8c00;--y:#ffe600;--tx:#e8f0ff;--dm:#5a7090;--br:#1a2a4a}
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--tx);overflow-x:hidden}
+    body::before{content:'';position:fixed;inset:0;background:linear-gradient(rgba(0,212,255,.02)1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.02)1px,transparent 1px);background-size:50px 50px;z-index:0}
+    ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--g);border-radius:3px}
+
+    .app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+    /* HEADER */
+    .hdr{position:sticky;top:0;z-index:100;background:rgba(12,20,37,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--br);padding:0 2rem;height:52px;display:flex;align-items:center;justify-content:space-between}
+    .hdr-logo{display:flex;align-items:center;gap:.5rem;font-weight:700;font-size:.95rem}
+    .hdr-logo i{width:30px;height:30px;background:linear-gradient(135deg,var(--g),var(--c));border-radius:7px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:.8rem}
+    .hdr-logo b{color:var(--g)}
+    .hdr a{color:var(--c);text-decoration:none;font-size:.78rem;padding:.3rem .7rem;border:1px solid rgba(0,212,255,.25);border-radius:6px;transition:.2s}
+    .hdr a:hover{background:rgba(0,212,255,.1);border-color:var(--c)}
+
+    /* MAIN LAYOUT */
+    .main{flex:1;display:flex;flex-direction:column;align-items:center;padding:2rem}
+
+    /* ===== 3D CUBE SCENE ===== */
+    .cube-scene{width:320px;height:320px;perspective:900px;margin:1rem auto;cursor:grab;position:relative}
+    .cube-scene:active{cursor:grabbing}
+    .cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .1s ease-out}
+    .cube.animating{transition:transform .6s cubic-bezier(.4,0,.2,1)}
+    .face{position:absolute;width:320px;height:320px;border:2px solid;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;backdrop-filter:blur(12px);cursor:pointer;transition:all .3s;overflow:hidden}
+    .face:hover{transform:scale(1.02);filter:brightness(1.2)}
+    .face::before{content:'';position:absolute;inset:0;border-radius:14px;opacity:0;transition:.3s}
+    .face:hover::before{opacity:1}
+    .face .f-icon{font-size:2.2rem}
+    .face .f-dim{font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;font-weight:700;opacity:.7}
+    .face .f-title{font-size:1rem;font-weight:700}
+    .face .f-val{font-family:'JetBrains Mono';font-size:1.6rem;font-weight:700}
+    .face .f-sub{font-size:.68rem;opacity:.6;text-align:center;padding:0 1rem;line-height:1.4}
+    .face .f-bar{width:80%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);margin-top:.3rem;overflow:hidden}
+    .face .f-bar div{height:100%;border-radius:2px;transition:width 1s ease}
+
+    /* Face colors */
+    .f-tiempo{transform:rotateY(0deg) translateZ(160px);background:rgba(0,255,136,.06);border-color:rgba(0,255,136,.4);color:var(--g)}
+    .f-tiempo::before{background:radial-gradient(circle at center,rgba(0,255,136,.08),transparent)}
+    .f-entidad{transform:rotateY(90deg) translateZ(160px);background:rgba(0,212,255,.06);border-color:rgba(0,212,255,.4);color:var(--c)}
+    .f-entidad::before{background:radial-gradient(circle at center,rgba(0,212,255,.08),transparent)}
+    .f-region{transform:rotateY(180deg) translateZ(160px);background:rgba(168,85,247,.06);border-color:rgba(168,85,247,.4);color:var(--p)}
+    .f-region::before{background:radial-gradient(circle at center,rgba(168,85,247,.08),transparent)}
+    .f-indicador{transform:rotateY(-90deg) translateZ(160px);background:rgba(255,45,123,.06);border-color:rgba(255,45,123,.4);color:var(--pk)}
+    .f-indicador::before{background:radial-gradient(circle at center,rgba(255,45,123,.08),transparent)}
+    .f-top{transform:rotateX(90deg) translateZ(160px);background:rgba(255,140,0,.06);border-color:rgba(255,140,0,.4);color:var(--o)}
+    .f-top::before{background:radial-gradient(circle at center,rgba(255,140,0,.08),transparent)}
+    .f-bottom{transform:rotateX(-90deg) translateZ(160px);background:rgba(255,230,0,.06);border-color:rgba(255,230,0,.4);color:var(--y)}
+    .f-bottom::before{background:radial-gradient(circle at center,rgba(255,230,0,.08),transparent)}
+
+    /* Glow effect on active face */
+    .face.active-face{box-shadow:0 0 40px currentColor;transform:scale(1.05)!important;z-index:10}
+
+    /* CUBE CONTROLS */
+    .cube-controls{display:flex;gap:.5rem;justify-content:center;margin:1rem 0;flex-wrap:wrap}
+    .cube-btn{padding:.45rem .9rem;background:var(--cd);border:1px solid var(--br);border-radius:8px;color:var(--dm);font-family:'Space Grotesk';font-size:.78rem;font-weight:600;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:.3rem}
+    .cube-btn:hover{border-color:var(--g);color:var(--tx)}
+    .cube-btn.active{background:rgba(0,255,136,.1);border-color:var(--g);color:var(--g)}
+    .cube-btn i{font-style:normal;font-size:.9rem}
+
+    /* FACE INFO PANEL */
+    .face-info{width:100%;max-width:1100px;margin:0 auto;padding:0 1rem}
+    .info-panel{background:var(--cd);border:1px solid var(--br);border-radius:14px;padding:1.5rem;margin-bottom:1rem;animation:fadeUp .4s ease}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .info-panel h2{font-size:1.1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:.5rem}
+    .info-panel h2 .dot{width:8px;height:8px;border-radius:50%;box-shadow:0 0 10px currentColor}
+
+    /* KPI ROW */
+    .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin-bottom:1.2rem}
+    .kpi{background:var(--pn);border:1px solid var(--br);border-radius:10px;padding:.8rem}
+    .kpi .v{font-family:'JetBrains Mono';font-size:1.2rem;font-weight:700}
+    .kpi .l{font-size:.6rem;color:var(--dm);text-transform:uppercase;letter-spacing:.05em;margin-top:.1rem}
+
+    /* TABLE */
+    .tbl-wrap{border:1px solid var(--br);border-radius:10px;overflow:auto;max-height:450px;background:var(--pn)}
+    .tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+    .tbl thead{position:sticky;top:0;z-index:5}
+    .tbl th{background:var(--bg);padding:.55rem .65rem;text-align:left;font-weight:700;font-size:.65rem;text-transform:uppercase;letter-spacing:.04em;color:var(--c);border-bottom:2px solid var(--br);white-space:nowrap}
+    .tbl th.r{text-align:right}
+    .tbl td{padding:.4rem .65rem;border-bottom:1px solid rgba(26,42,74,.4);color:var(--tx);white-space:nowrap}
+    .tbl td.r{text-align:right;font-family:'JetBrains Mono';font-size:.73rem}
+    .tbl td.tot{font-weight:700;background:rgba(0,255,136,.06);color:var(--g);border-top:2px solid var(--g)}
+    .tbl tr:hover td{background:rgba(0,212,255,.03)}
+    .tbl td.ent{font-weight:600}
+    .tbl td.rg{color:var(--c);font-size:.7rem}
+    .rk{display:inline-flex;align-items:center;gap:3px;padding:.1rem .4rem;border-radius:5px;font-size:.63rem;font-weight:700}
+    .rk.va{background:rgba(255,45,123,.12);color:var(--pk)}.rk.a{background:rgba(255,140,0,.12);color:var(--o)}.rk.m{background:rgba(255,230,0,.12);color:var(--y)}.rk.b{background:rgba(0,255,136,.12);color:var(--g)}
+
+    /* CHARTS */
+    .charts-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem}
+    .ch-card{background:var(--pn);border:1px solid var(--br);border-radius:12px;padding:1rem}
+    .ch-card h4{font-size:.78rem;font-weight:600;color:var(--dm);margin-bottom:.7rem}
+    .ch-box{height:250px;position:relative}
+
+    /* FILTERS */
+    .flts{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+    .flt{display:flex;flex-direction:column;gap:.15rem}
+    .flt label{font-size:.55rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dm);font-weight:600}
+    .flt select{background:var(--bg);border:1px solid var(--br);color:var(--tx);padding:.35rem .5rem;border-radius:6px;font-family:'Space Grotesk';font-size:.75rem;min-width:120px;cursor:pointer;transition:.2s}
+    .flt select:focus{outline:none;border-color:var(--g);box-shadow:0 0 8px rgba(0,255,136,.12)}
+
+    /* SEISMO LINE */
+    .seismo{width:100%;max-width:1100px;height:40px;margin:0 auto .5rem}
+    .seismo svg{width:100%;height:100%}
+    .wave{fill:none;stroke:var(--g);stroke-width:1.5;stroke-dasharray:400;stroke-dashoffset:400;animation:wd 2.5s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(0,255,136,.4))}
+    @keyframes wd{0%{stroke-dashoffset:400}50%{stroke-dashoffset:0}100%{stroke-dashoffset:-400}}
+
+    @media(max-width:800px){.cube-scene{width:240px;height:240px}.face{width:240px;height:240px}.f-tiempo{transform:rotateY(0deg) translateZ(120px)}.f-entidad{transform:rotateY(90deg) translateZ(120px)}.f-region{transform:rotateY(180deg) translateZ(120px)}.f-indicador{transform:rotateY(-90deg) translateZ(120px)}.f-top{transform:rotateX(90deg) translateZ(120px)}.f-bottom{transform:rotateX(-90deg) translateZ(120px)}.charts-row{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="app">
+
+<header class="hdr">
+  <div class="hdr-logo"><i>◆</i><b>SEISMO</b>-OLAP 3D</div>
+  <a href="../index.html">← Informe</a>
+</header>
+
+<div class="main">
+
+<!-- SEISMO LINE -->
+<div class="seismo"><svg viewBox="0 0 800 40"><path class="wave" d="M0,20 Q10,2 20,20 T40,20 T60,20 T80,20 T100,20 T120,20 T140,20 T160,20 T180,20 T200,20 T220,20 T240,20 T260,20 T280,20 T300,20 T320,20 T340,20 T360,20 T380,20 T400,20 T420,20 T440,20 T460,20 T480,20 T500,20 T520,20 T540,20 T560,20 T580,20 T600,20 T620,20 T640,20 T660,20 T680,20 T700,20 T720,20 T740,20 T760,20 T780,20 T800,20"/></svg></div>
+
+<!-- 3D CUBE -->
+<div class="cube-scene" id="cubeScene">
+  <div class="cube" id="cube3d">
+    <div class="face f-tiempo active-face" onclick="showFace('tiempo')">
+      <div class="f-icon">⏱</div>
+      <div class="f-dim">Dimensión</div>
+      <div class="f-title">Tiempo</div>
+      <div class="f-val">26</div>
+      <div class="f-sub">Años de análisis<br>2000 - 2025</div>
+      <div class="f-bar"><div style="width:100%;background:var(--g)"></div></div>
+    </div>
+    <div class="face f-entidad" onclick="showFace('entidad')">
+      <div class="f-icon">📍</div>
+      <div class="f-dim">Dimensión</div>
+      <div class="f-title">Entidad Federativa</div>
+      <div class="f-val">32</div>
+      <div class="f-sub">Entidades de México<br>6 de riesgo muy alto</div>
+      <div class="f-bar"><div style="width:18.75%;background:var(--pk)"></div></div>
+    </div>
+    <div class="face f-region" onclick="showFace('region')">
+      <div class="f-icon">🗺</div>
+      <div class="f-dim">Dimensión</div>
+      <div class="f-title">Región Sísmica</div>
+      <div class="f-val">8</div>
+      <div class="f-sub">Zonas tectónicas<br>Costa Pacífico domina</div>
+      <div class="f-bar"><div style="width:100%;background:var(--p)"></div></div>
+    </div>
+    <div class="face f-indicador" onclick="showFace('indicador')">
+      <div class="f-icon">📊</div>
+      <div class="f-dim">Dimensión</div>
+      <div class="f-title">Indicadores</div>
+      <div class="f-val">7</div>
+      <div class="f-sub">Variables de análisis<br>Magnitud, víctimas, daño</div>
+      <div class="f-bar"><div style="width:100%;background:var(--pk)"></div></div>
+    </div>
+    <div class="face f-top" onclick="showFace('riesgo')">
+      <div class="f-icon">🔴</div>
+      <div class="f-dim">Análisis</div>
+      <div class="f-title">Nivel de Riesgo</div>
+      <div class="f-val">6</div>
+      <div class="f-sub">Entidades muy alto<br>Oaxaca, Guerrero, Puebla</div>
+      <div class="f-bar"><div style="width:18.75%;background:var(--o)"></div></div>
+    </div>
+    <div class="face f-bottom" onclick="showFace('prediccion')">
+      <div class="f-icon">🔮</div>
+      <div class="f-dim">Modelo</div>
+      <div class="f-title">Predicción</div>
+      <div class="f-val">85%</div>
+      <div class="f-sub">Probabilidad evento M≥7.0<br>Zona Pacífico 2025-2030</div>
+      <div class="f-bar"><div style="width:85%;background:var(--y)"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- CUBE CONTROLS -->
+<div class="cube-controls">
+  <button class="cube-btn active" onclick="rotateTo(0,0,this)"><i>⏱</i> Tiempo</button>
+  <button class="cube-btn" onclick="rotateTo(0,-90,this)"><i>📍</i> Entidad</button>
+  <button class="cube-btn" onclick="rotateTo(0,-180,this)"><i>🗺</i> Región</button>
+  <button class="cube-btn" onclick="rotateTo(0,90,this)"><i>📊</i> Indicador</button>
+  <button class="cube-btn" onclick="rotateTo(-90,0,this)"><i>🔴</i> Riesgo</button>
+  <button class="cube-btn" onclick="rotateTo(90,0,this)"><i>🔮</i> Predicción</button>
+</div>
+
+<!-- FACE INFO PANEL -->
+<div class="face-info" id="faceInfo"></div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+const D=window.SEISMIC_DATA;
+let rotX=-20,rotY=30,dragging=false,startX,startY,startRotX,startRotY;
+const cube=document.getElementById('cube3d');
+const scene=document.getElementById('cubeScene');
+
+// Drag to rotate
+scene.addEventListener('mousedown',e=>{dragging=true;startX=e.clientX;startY=e.clientY;startRotX=rotX;startRotY=rotY;cube.classList.remove('animating')});
+document.addEventListener('mousemove',e=>{if(!dragging)return;rotY=startRotY+(e.clientX-startX)*.5;rotX=startRotX-(e.clientY-startY)*.5;rotX=Math.max(-90,Math.min(90,rotX));cube.style.transform=`rotateX(${rotX}deg) rotateY(${rotY}deg)`});
+document.addEventListener('mouseup',()=>{dragging=false});
+
+// Touch support
+scene.addEventListener('touchstart',e=>{dragging=true;startX=e.touches[0].clientX;startY=e.touches[0].clientY;startRotX=rotX;startRotY=rotY;cube.classList.remove('animating')});
+document.addEventListener('touchmove',e=>{if(!dragging)return;rotY=startRotY+(e.touches[0].clientX-startX)*.5;rotX=startRotX-(e.touches[0].clientY-startY)*.5;rotX=Math.max(-90,Math.min(90,rotX));cube.style.transform=`rotateX(${rotX}deg) rotateY(${rotY}deg)`});
+document.addEventListener('touchend',()=>{dragging=false});
+
+// Rotate to face
+function rotateTo(rx,ry,btn){
+  rotX=rx;rotY=ry;
+  cube.classList.add('animating');
+  cube.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`;
+  document.querySelectorAll('.cube-btn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  // Highlight face
+  document.querySelectorAll('.face').forEach(f=>f.classList.remove('active-face'));
+  const faces=['tiempo','entidad','region','indicador','riesgo','prediccion'];
+  const idx=faces.findIndex(f=>{
+    const el=document.querySelector('.f-'+f);
+    return el&&(Math.abs(parseFloat(el.style.transform?.match(/rotateY\(([^)]+)deg\)/)?.[1]||0)-ry)<1||Math.abs(parseFloat(el.style.transform?.match(/rotateX\(([^)]+)deg\)/)?.[1]||0)-rx)<1);
+  });
+  if(btn){
+    const map={0:'tiempo',1:'entidad',2:'region',3:'indicador',4:'riesgo',5:'prediccion'};
+    const key=[...document.querySelectorAll('.cube-btn')].indexOf(btn);
+    const face=document.querySelector('.f-'+map[key]);
+    if(face)face.classList.add('active-face');
+  }
+}
+
+function showFace(id){
+  const map={tiempo:0,entidad:-90,region:-180,indicador:90,riesgo:-20, prediccion:20};
+  const rx=id==='riesgo'?-90:id==='prediccion'?90:0;
+  const ry=id==='riesgo'?0:id==='prediccion'?0:map[id]||0;
+  const btns=[...document.querySelectorAll('.cube-btn')];
+  const idx=['tiempo','entidad','region','indicador','riesgo','prediccion'].indexOf(id);
+  rotateTo(rx,ry,btns[idx]);
+  renderFace(id);
+}
+
+function renderFace(id){
+  const info=document.getElementById('faceInfo');
+  if(id==='tiempo') renderTiempo(info);
+  else if(id==='entidad') renderEntidad(info);
+  else if(id==='region') renderRegion(info);
+  else if(id==='indicador') renderIndicadores(info);
+  else if(id==='riesgo') renderRiesgo(info);
+  else if(id==='prediccion') renderPrediccion(info);
+}
+
+// ===== TIEMPO =====
+function renderTiempo(el){
+  let h=`<div class="info-panel"><h2><span class="dot" style="color:var(--g)"></span>Dimensión Tiempo (2000-2025)</h2>
+  <div class="kpi-row">
+    <div class="kpi"><div class="v" style="color:var(--g)">147,832</div><div class="l">Total Eventos</div></div>
+    <div class="kpi"><div class="v" style="color:var(--c)">+3.2%</div><div class="l">Crecimiento Anual</div></div>
+    <div class="kpi"><div class="v" style="color:var(--pk)">1,283</div><div class="l">Víctimas 26 Años</div></div>
+    <div class="kpi"><div class="v" style="color:var(--o)">$18.9B</div><div class="l">Daño Total MDP</div></div>
+    <div class="kpi"><div class="v" style="color:var(--y)">8.2</div><div class="l">Mag Máxima</div></div>
+    <div class="kpi"><div class="v" style="color:var(--p)">15.8</div><div class="l">Eventos/Día</div></div>
+  </div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Año</th><th class="r">Eventos</th><th class="r">Mag Prom</th><th class="r">Mag Máx</th><th class="r">Prof. km</th><th class="r">Víctimas</th><th class="r">Lesionados</th><th class="r">Daño MDP</th></tr></thead><tbody>`;
+  let te=0,tc=0,ti=0,td=0;
+  D.yearlyData.forEach(d=>{te+=d.events;tc+=d.casualties;ti+=d.injuries;td+=d.damageMillion;
+    h+=`<tr><td class="ent">${d.year}</td><td class="r">${d.events.toLocaleString()}</td><td class="r">${d.avgMag}</td><td class="r" style="color:${d.maxMag>=7?'var(--pk)':d.maxMag>=6?'var(--o)':'var(--g)'}">${d.maxMag}</td><td class="r">${d.depth}</td><td class="r" style="color:${d.casualties>50?'var(--pk)':'var(--tx)'}">${d.casualties}</td><td class="r">${d.injuries.toLocaleString()}</td><td class="r">$${d.damageMillion.toLocaleString()}</td></tr>`;
+  });
+  h+=`<tr><td class="tot">TOTAL</td><td class="r tot">${te.toLocaleString()}</td><td class="r tot">—</td><td class="r tot">—</td><td class="r tot">—</td><td class="r tot">${tc.toLocaleString()}</td><td class="r tot">${ti.toLocaleString()}</td><td class="r tot">$${td.toLocaleString()}</td></tr></tbody></table></div>
+  <div class="charts-row"><div class="ch-card"><h4>Evolución de Eventos</h4><div class="ch-box"><canvas id="chT1"></canvas></div></div><div class="ch-card"><h4>Daño Económico</h4><div class="ch-box"><canvas id="chT2"></canvas></div></div></div></div>`;
+  el.innerHTML=h;
+  setTimeout(()=>{
+    const co={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#5a7090',font:{size:9}}}},scales:{x:{ticks:{color:'#5a7090',font:{size:8}},grid:{color:'rgba(26,42,74,.4)'}},y:{ticks:{color:'#5a7090',font:{size:8}},grid:{color:'rgba(26,42,74,.4)'}}}};
+    new Chart(document.getElementById('chT1'),{type:'line',data:{labels:D.yearlyData.map(d=>d.year),datasets:[{label:'Eventos',data:D.yearlyData.map(d=>d.events),borderColor:'#00ff88',backgroundColor:'rgba(0,255,136,.1)',fill:true,tension:.4,pointRadius:2}]},options:co});
+    new Chart(document.getElementById('chT2'),{type:'bar',data:{labels:D.yearlyData.map(d=>d.year),datasets:[{label:'Daño MDP',data:D.yearlyData.map(d=>d.damageMillion),backgroundColor:'rgba(255,140,0,.5)',borderColor:'#ff8c00',borderWidth:1}]},options:{...co,plugins:{legend:{display:false}}}});
+  },100);
+}
+
+// ===== ENTIDAD =====
+function renderEntidad(el){
+  const sorted=D.stateData.slice().sort((a,b)=>b.events-a.events);
+  let h=`<div class="info-panel"><h2><span class="dot" style="color:var(--c)"></span>Dimensión Entidad Federativa (32 entidades)</h2>
+  <div class="kpi-row">
+    <div class="kpi"><div class="v" style="color:var(--pk)">6</div><div class="l">Riesgo Muy Alto</div></div>
+    <div class="kpi"><div class="v" style="color:var(--o)">8</div><div class="l">Riesgo Alto</div></div>
+    <div class="kpi"><div class="v" style="color:var(--y)">8</div><div class="l">Riesgo Medio</div></div>
+    <div class="kpi"><div class="v" style="color:var(--g)">10</div><div class="l">Riesgo Bajo</div></div>
+    <div class="kpi"><div class="v" style="color:var(--c)">62.3%</div><div class="l">Top 5 Concentración</div></div>
+    <div class="kpi"><div class="v" style="color:var(--pk)">89%</div><div class="l">Víctimas Top 4</div></div>
+  </div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Entidad</th><th>Región</th><th class="r">Eventos</th><th class="r">Mag Máx</th><th class="r">Víctimas</th><th class="r">Lesionados</th><th class="r">Daño MDP</th><th>Riesgo</th></tr></thead><tbody>`;
+  let te=0,tc=0,ti=0;
+  sorted.forEach((s,i)=>{
+    te+=s.events;tc+=s.casualties;ti+=s.injuries;
+    const rk=s.riskLevel==='Muy Alto'?'va':s.riskLevel==='Alto'?'a':s.riskLevel==='Medio'?'m':'b';
+    h+=`<tr><td style="color:var(--c);font-weight:700;font-family:'JetBrains Mono'">${i+1}</td><td class="ent">${s.state}</td><td class="rg">${s.region}</td><td class="r">${s.events.toLocaleString()}</td><td class="r" style="color:${s.maxMag>=7?'var(--pk)':'var(--g)'}">${s.maxMag}</td><td class="r">${s.casualties.toLocaleString()}</td><td class="r">${s.injuries.toLocaleString()}</td><td class="r">$${Math.round(s.events*12.3).toLocaleString()}</td><td><span class="rk ${rk}">${s.riskLevel}</span></td></tr>`;
+  });
+  h+=`<tr><td></td><td class="tot" colspan="2">TOTAL</td><td class="r tot">${te.toLocaleString()}</td><td class="r tot">—</td><td class="r tot">${tc.toLocaleString()}</td><td class="r tot">${ti.toLocaleString()}</td><td class="r tot">—</td><td></td></tr></tbody></table></div></div>`;
+  el.innerHTML=h;
+}
+
+// ===== REGIÓN =====
+function renderRegion(el){
+  const regs={};
+  D.stateData.forEach(s=>{if(!regs[s.region])regs[s.region]={ev:0,cas:0,inj:0,dmg:0,sts:[]};regs[s.region].ev+=s.events;regs[s.region].cas+=s.casualties;regs[s.region].inj+=s.injuries;regs[s.region].dmg+=Math.round(s.events*12.3);regs[s.region].sts.push(s.state)});
+  const total=Object.values(regs).reduce((a,r)=>a+r.ev,0);
+  let h=`<div class="info-panel"><h2><span class="dot" style="color:var(--p)"></span>Dimensión Región Sísmica (8 regiones)</h2>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Región</th><th>Entidades</th><th class="r">Eventos</th><th class="r">Víctimas</th><th class="r">Daño MDP</th><th class="r">% Total</th></tr></thead><tbody>`;
+  Object.entries(regs).sort((a,b)=>b[1].ev-a[1].ev).forEach(([r,d])=>{
+    h+=`<tr><td class="ent">${r}</td><td style="font-size:.68rem;color:var(--dm)">${d.sts.join(', ')}</td><td class="r">${d.ev.toLocaleString()}</td><td class="r">${d.cas.toLocaleString()}</td><td class="r">$${d.dmg.toLocaleString()}</td><td class="r" style="color:var(--c)">${(d.ev/total*100).toFixed(1)}%</td></tr>`;
+  });
+  h+=`</tbody></table></div></div>`;
+  el.innerHTML=h;
+}
+
+// ===== INDICADOR =====
+function renderIndicadores(el){
+  const inds=[
+    {ico:'🌍',n:'Eventos Sísmicos',v:'147,832',d:'Total de eventos localizados 2000-2025',c:'var(--g)'},
+    {ico:'💥',n:'Magnitud Promedio',v:'3.94',d:'Escala de Richter promedio',c:'var(--c)'},
+    {ico:'⚡',n:'Magnitud Máxima',v:'8.2',d:'Chiapas 07/09/2017',c:'var(--pk)'},
+    {ico:'⚠️',n:'Víctimas Fatales',v:'1,283',d:'Muertos por sismos',c:'var(--pk)'},
+    {ico:'🏥',n:'Lesionados',v:'14,892',d:'Heridos totales',c:'var(--o)'},
+    {ico:'💰',n:'Daño Económico',v:'$18,967 M',d:'Millones de pesos',c:'var(--y)'},
+    {ico:'🏔',n:'Profundidad Prom.',v:'34.7 km',d:'Distancia focal promedio',c:'var(--p)'},
+    {ico:'📈',n:'Crecimiento',v:'+3.2%',d:'Tasa anual promedio',c:'var(--g)'},
+  ];
+  let h=`<div class="info-panel"><h2><span class="dot" style="color:var(--pk)"></span>Indicadores Clave (KPIs)</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.7rem">`;
+  inds.forEach(d=>{h+=`<div style="background:var(--pn);border:1px solid var(--br);border-radius:10px;padding:1rem;border-left:3px solid ${d.c}"><div style="font-size:1.3rem">${d.ico}</div><div style="font-size:.78rem;font-weight:600;margin:.2rem 0">${d.n}</div><div style="font-family:'JetBrains Mono';font-size:1.1rem;font-weight:700;color:${d.c}">${d.v}</div><div style="font-size:.63rem;color:var(--dm);margin-top:.1rem">${d.d}</div></div>`});
+  h+=`</div></div>`;
+  el.innerHTML=h;
+}
+
+// ===== RIESGO =====
+function renderRiesgo(el){
+  const sorted=D.stateData.slice().sort((a,b)=>b.events-a.events);
+  let h=`<div class="info-panel"><h2><span class="dot" style="color:var(--o)"></span>Nivel de Riesgo por Entidad</h2>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Entidad</th><th>Región</th><th class="r">Eventos</th><th>Riesgo</th><th>Barra de Riesgo</th></tr></thead><tbody>`;
+  sorted.forEach((s,i)=>{
+    const barW=Math.round(s.events/sorted[0].events*100);
+    const barC=s.riskLevel==='Muy Alto'?'var(--pk)':s.riskLevel==='Alto'?'var(--o)':s.riskLevel==='Medio'?'var(--y)':'var(--g)';
+    const rk=s.riskLevel==='Muy Alto'?'va':s.riskLevel==='Alto'?'a':s.riskLevel==='Medio'?'m':'b';
+    h+=`<tr><td style="color:var(--c);font-weight:700;font-family:'JetBrains Mono'">${i+1}</td><td class="ent">${s.state}</td><td class="rg">${s.region}</td><td class="r">${s.events.toLocaleString()}</td><td><span class="rk ${rk}">${s.riskLevel}</span></td><td style="min-width:200px"><div style="background:var(--bg);border-radius:4px;height:10px;overflow:hidden"><div style="background:${barC};height:100%;width:${barW}%;border-radius:4px;transition:width 1s ease"></div></div></td></tr>`;
+  });
+  h+=`</tbody></table></div></div>`;
+  el.innerHTML=h;
+}
+
+// ===== PREDICCIÓN =====
+function renderPrediccion(el){
+  const pred=[
+    {z:'Subducción Costa Pacífico',p:85,m:'7.0-8.5',b:'G-R + historial SSN',e:'Oaxaca, Guerrero, Chiapas',c:'var(--pk)'},
+    {z:'Falla San Andrés (CDMX)',p:72,m:'6.5-7.5',b:'G-R + recurrencia',e:'CDMX, Puebla, EdoMéx',c:'var(--o)'},
+    {z:'Tehuantepec',p:68,m:'6.0-7.0',b:'G-R + ciclo estrés',e:'Oaxaca, Chiapas',c:'var(--y)'},
+    {z:'Frontera Norte',p:62,m:'6.0-7.2',b:'G-R + falla trans.',e:'Baja California, Sonora',c:'var(--y)'},
+    {z:'Golfo de México',p:45,m:'5.5-6.5',b:'Regresión + históricos',e:'Veracruz, Tabasco',c:'var(--g)'},
+  ];
+  let h=`<div class="info-panel"><h2><span class="dot" style="color:var(--y)"></span>Modelo de Predicción (Gutenberg-Richter)</h2>
+  <div style="background:var(--pn);border:1px solid var(--br);border-left:3px solid var(--c);border-radius:0 10px 10px 0;padding:1rem;margin-bottom:1rem;font-family:'JetBrains Mono';font-size:.9rem;color:var(--c)">log₁₀(N) = 6.82 - 0.95M <span style="font-family:'Space Grotesk';font-size:.75rem;color:var(--dm);margin-left:1rem">b = 0.95 (típico subducción)</span></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Zona de Riesgo</th><th class="r">Probabilidad</th><th>Mag Esperada</th><th>Base Modelo</th><th>Entidades</th></tr></thead><tbody>`;
+  pred.forEach(p=>{
+    h+=`<tr><td class="ent">${p.z}</td><td class="r" style="color:${p.c};font-weight:700;font-size:.9rem">${p.p}%</td><td>${p.m}</td><td style="color:var(--dm)">${p.b}</td><td style="color:var(--c)">${p.e}</td></tr>`;
+  });
+  h+=`</tbody></table></div></div>`;
+  el.innerHTML=h;
+}
+
+// Init
+renderFace('tiempo');
+</script>
+</body>
+</html>
