@@ -1,0 +1,32 @@
+# PUBLICAR EN GITHUB PAGES (5 minutos, sin instalar nada)
+
+## Paso 1: Crear cuenta en GitHub
+1. Ve a https://github.com
+2. Dale "Sign up"
+3. Crea tu cuenta (gratis)
+
+## Paso 2: Crear repositorio
+1. Dale al boton verde "New" (arriba a la izquierda)
+2. En "Repository name" escribe: sismos-mexico
+3. Dale "Create repository"
+
+## Paso 3: Subir archivos
+1. En tu repositorio nuevo, dale "uploading an existing file"
+2. Abre tu Explorador de Archivos
+3. Ve a: C:\Users\Idiomas\Documents\Default Project
+4. Selecciona TODO (Ctrl+A)
+5. Arrastralo a la pagina de GitHub
+6. Dale "Commit changes"
+
+## Paso 4: Activar GitHub Pages
+1. Ve a la pestana "Settings" (arriba)
+2. Baja hasta "Pages" (izquierda)
+3. En "Source" selecciona: "Deploy from a branch"
+4. En "Branch" selecciona: main
+5. Dale "Save"
+
+## Paso 5: Esperar 2 minutos
+Tu sitio estara en:
+https://TU_USUARIO.github.io/sismos-mexico
+
+Listo! Cualquiera con ese link puede ver tu proyecto.

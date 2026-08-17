@@ -1,0 +1,49 @@
+# CÓMO PUBLICAR TU PROYECTO EN INTERNET (Vercel - Gratis)
+
+## Paso 1: Instalar Git y Node.js
+Ve a estas páginas y dale "Next > Next > Install":
+- Git: https://git-scm.com/download/win
+- Node.js: https://nodejs.org (descarga LTS)
+
+Después de instalar, **cierra y vuelve a abrir** esta terminal.
+
+## Paso 2: Crear cuenta en Vercel
+1. Ve a https://vercel.com
+2. Dale "Sign Up"
+3. Conecta tu cuenta de GitHub (si no tienes, créate una en github.com)
+4. Es gratis para proyectos públicos
+
+## Paso 3: Crear repositorio en GitHub
+1. Ve a https://github.com
+2. Dale "New repository"
+3. Nombre: `proyecto-sismos-mexico`
+4. Dale "Create repository"
+5. Dale "uploading an existing file"
+6. Arrastra TODA la carpeta del proyecto
+7. Dale "Commit changes"
+
+## Paso 4: Publicar en Vercel
+1. Ve a https://vercel.com/new
+2. Selecciona tu repositorio `proyecto-sismos-mexico`
+3. Dale "Deploy"
+4. En 30 segundos tendrás tu URL pública
+5. Algo como: `https://proyecto-sismos-mexico.vercel.app`
+
+¡LISTO! Ya cualquiera puede abrir tu proyecto con ese link.
+
+---
+
+## Alternativa: Netlify (sin cuenta de GitHub)
+1. Ve a https://app.netlify.com/drop
+2. Arrastra tu carpeta del proyecto
+3. Te da una URL pública al instante
+
+## Alternativa: GitHub Pages (gratis)
+1. En tu repositorio ve a Settings > Pages
+2. En "Source" selecciona "main branch"
+3. Dale "Save"
+4. Tu URL será: `https://tu-usuario.github.io/proyecto-sismos-mexico`
+
+---
+
+**Cualquiera de estas opciones es gratis y funciona igual.**
